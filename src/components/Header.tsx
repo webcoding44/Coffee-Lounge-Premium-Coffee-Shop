@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { Search, Menu as MenuIcon, X, MapPin, Phone, Mail, ShoppingBag } from "lucide-react";
+import { Search, Menu as MenuIcon, X, MapPin, Phone, Mail, ShoppingBag, Trash2 } from "lucide-react";
 import { Btn, CupLogo, Facebook, Instagram, Magnetic, TikTok, YouTube } from "./ui";
 
 export function TopBar() {
@@ -38,13 +38,18 @@ export function Header() {
   const [active, setActive] = useState("Home");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState(false);
-  const [count, setCount] = useState(0);
+  const [query, setQuery] = useState("");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState<{ name: string; price: number }[]>([]);
   const badge = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLElement>(null);
+  const count = cartItems.length;
 
   useEffect(() => {
-    const onAdd = () => {
-      setCount((c) => c + 1);
+    const onAdd = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string; price?: number } | string>).detail;
+      const item = typeof detail === "string" ? { name: detail, price: 0 } : detail;
+      if (item?.name) setCartItems((items) => [...items, { name: item.name!, price: item.price ?? 0 }]);
       gsap.fromTo(badge.current, { scale: 0.4 }, { scale: 1, duration: 0.6, ease: "elastic.out(1,0.4)" });
     };
     window.addEventListener("cart:add", onAdd);
@@ -92,14 +97,22 @@ export function Header() {
           <div className="flex items-center gap-3">
             <div className={`flex items-center overflow-hidden rounded-full bg-latte/70 transition-all duration-500 ${search ? "w-48 pl-4" : "w-10"}`}>
               <input
+                value={query}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setQuery(next);
+                  window.dispatchEvent(new CustomEvent("menu:search", { detail: next }));
+                }}
+                onKeyDown={(event) => { if (event.key === "Enter") document.querySelector("#menu")?.scrollIntoView({ behavior: "smooth" }); }}
                 placeholder="Search drinks..."
+                aria-label="Search menu"
                 className={`w-full bg-transparent text-sm outline-none placeholder:text-mocha/60 ${search ? "opacity-100" : "pointer-events-none opacity-0"}`}
               />
-              <button onClick={() => setSearch(!search)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-espresso transition-colors hover:text-caramel">
+              <button onClick={() => { setSearch(!search); if (search) { setQuery(""); window.dispatchEvent(new CustomEvent("menu:search", { detail: "" })); } }} aria-label={search ? "Close search" : "Search menu"} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-espresso transition-colors hover:text-caramel">
                 {search ? <X className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px]" />}
               </button>
             </div>
-            <button className="relative hidden h-10 w-10 items-center justify-center rounded-full text-espresso transition-colors hover:text-caramel sm:flex" aria-label="Cart">
+            <button onClick={() => setCartOpen(!cartOpen)} className="relative flex h-10 w-10 items-center justify-center rounded-full text-espresso transition-colors hover:text-caramel" aria-label={`Cart, ${count} items`} aria-expanded={cartOpen}>
               <ShoppingBag className="h-[18px] w-[18px]" />
               {count > 0 && (
                 <span ref={badge} className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-caramel px-1 text-[10px] font-semibold text-white">
@@ -125,6 +138,14 @@ export function Header() {
           </div>
         </div>
       </header>
+      {cartOpen && <div className="absolute right-4 top-[calc(100%+8px)] z-50 w-[min(340px,calc(100vw-2rem))] rounded-3xl border border-white/70 bg-[#fffaf5]/95 p-5 shadow-[0_24px_60px_-24px_rgba(58,29,18,.5)] backdrop-blur-xl">
+        <div className="mb-4 flex items-center justify-between"><h2 className="font-serif text-xl font-semibold text-espresso">Your order</h2><button onClick={() => setCartOpen(false)} aria-label="Close cart" className="rounded-full p-2 text-espresso/70 hover:bg-latte"><X className="h-4 w-4" /></button></div>
+        {cartItems.length === 0 ? <p className="rounded-2xl bg-latte/50 px-4 py-5 text-sm text-espresso/70">Your bag is empty. Add a favorite from the menu.</p> : <>
+          <ul className="max-h-60 space-y-2 overflow-y-auto">{cartItems.map((item, index) => <li key={`${item.name}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2.5 text-sm text-espresso"><span>{item.name}</span><span className="flex items-center gap-3">{item.price ? `$${item.price.toFixed(2)}` : ""}<button onClick={() => setCartItems((items) => items.filter((_, i) => i !== index))} aria-label={`Remove ${item.name}`} className="text-caramel hover:text-espresso"><Trash2 className="h-4 w-4" /></button></span></li>)}</ul>
+          <div className="mt-4 flex items-center justify-between border-t border-espresso/10 pt-4 text-sm font-semibold text-espresso"><span>Subtotal</span><span>${cartItems.reduce((sum, item) => sum + item.price, 0).toFixed(2)}</span></div>
+          <a href="#contact" onClick={() => setCartOpen(false)} className="mt-4 block rounded-full bg-gradient-to-b from-[#bd6e3a] to-[#8a4422] px-5 py-3 text-center text-sm font-semibold text-white shadow-lg">Continue to order</a>
+        </>}
+      </div>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import gsap from "gsap";
 import { ArrowRight, Bean as BeanIcon, ChevronLeft, ChevronRight, Coffee, Leaf, Plus, Send, Star, Users, MapPin, Clock } from "lucide-react";
@@ -9,38 +9,52 @@ import { Bean, Btn, LeafArt, Magnetic, SectionTitle, Tilt, ViewAll, px, CupLogo,
 
 /* ================= Signature Drinks ================= */
 const drinks = [
-  { name: "Classic Cappuccino", img: px(2226091, 500, 500) },
-  { name: "Caramel Macchiato", img: px(5305639, 500, 500) },
-  { name: "Matcha Latte", img: px(911810, 500, 500) },
-  { name: "Mocha Delight", img: px(31569964, 500, 500) },
-  { name: "Cold Brew", img: px(13302015, 500, 500) },
+  { name: "Classic Cappuccino", category: "Coffee", price: 4.5, img: px(2226091, 500, 500) },
+  { name: "Caramel Macchiato", category: "Coffee", price: 5.25, img: px(5305639, 500, 500) },
+  { name: "Matcha Latte", category: "Tea", price: 5, img: px(911810, 500, 500) },
+  { name: "Mocha Delight", category: "Coffee", price: 5.5, img: px(31569964, 500, 500) },
+  { name: "Cold Brew", category: "Cold Drinks", price: 4.75, img: px(13302015, 500, 500) },
 ];
 
 export function Drinks() {
+  const [category, setCategory] = useState("All");
+  const [query, setQuery] = useState("");
+  const categories = ["All", "Coffee", "Tea", "Cold Drinks"];
+  useEffect(() => {
+    const onSearch = (event: Event) => setQuery((event as CustomEvent<string>).detail.toLowerCase().trim());
+    window.addEventListener("menu:search", onSearch);
+    return () => window.removeEventListener("menu:search", onSearch);
+  }, []);
+  const visibleDrinks = drinks.filter((drink) => (category === "All" || drink.category === category) && drink.name.toLowerCase().includes(query));
+  const addDrink = (name: string, price: number) => {
+    window.dispatchEvent(new CustomEvent("cart:add", { detail: { name, price } }));
+    window.dispatchEvent(new CustomEvent("toast", { detail: `${name} added to your order` }));
+  };
   return (
     <section id="menu" className="mx-auto mt-10 max-w-[1280px] px-3 md:px-6">
       <div className="rounded-[44px] bg-white/45 px-5 pb-7 pt-8 shadow-[0_20px_60px_-40px_rgba(58,29,18,0.4)] backdrop-blur-sm md:px-8">
         <SectionTitle right={<ViewAll>View Full Menu</ViewAll>}>Our Signature Drinks</SectionTitle>
-        <div data-stagger className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {drinks.map((d) => (
+        <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filter drinks by category">
+          {categories.map((item) => <button key={item} onClick={() => setCategory(item)} aria-pressed={category === item} className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${category === item ? "bg-espresso text-white shadow-md" : "bg-white/80 text-espresso hover:bg-latte"}`}>{item}</button>)}
+          {query && <span className="ml-auto text-xs text-espresso/60">{visibleDrinks.length} result{visibleDrinks.length === 1 ? "" : "s"}</span>}
+        </div>
+        {visibleDrinks.length ? <div data-stagger key={`${category}-${query}`} className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {visibleDrinks.map((d) => (
             <Tilt key={d.name} max={6}>
-              <a
-                href="#menu"
+              <div
                 data-hover
-                className="group relative block aspect-[1/1.02] overflow-hidden rounded-[22px] shadow-[0_14px_30px_-16px_rgba(58,29,18,0.6)] transition-shadow duration-500 hover:shadow-[0_28px_44px_-16px_rgba(58,29,18,0.7)]"
+                className="group relative block aspect-[1/1.12] overflow-hidden rounded-[22px] shadow-[0_14px_30px_-16px_rgba(58,29,18,0.6)] transition-shadow duration-500 hover:shadow-[0_28px_44px_-16px_rgba(58,29,18,0.7)]"
               >
                 <img src={d.img} alt={d.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.14] group-hover:rotate-1" />
                 <div className="absolute inset-0 bg-gradient-to-t from-espresso/60 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between rounded-[14px] bg-white/95 py-2 pl-3 pr-2 backdrop-blur transition-all duration-500 group-hover:bottom-3.5">
-                  <span className="text-[12.5px] font-semibold text-espresso">{d.name}</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-b from-[#b86a36] to-[#7d3b1d] text-white transition-transform duration-500 group-hover:rotate-[360deg] group-hover:scale-110">
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
+                <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1.5 rounded-[14px] bg-white/95 py-2 pl-3 pr-2 backdrop-blur">
+                  <div className="min-w-0"><span className="block truncate text-[11px] font-semibold text-espresso">{d.name}</span><span className="text-[11px] text-caramel">${d.price.toFixed(2)}</span></div>
+                  <button onClick={() => addDrink(d.name, d.price)} aria-label={`Add ${d.name} to order`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#b86a36] to-[#7d3b1d] text-white transition-transform hover:scale-110 active:scale-95"><Plus className="h-4 w-4" /></button>
                 </div>
-              </a>
+              </div>
             </Tilt>
           ))}
-        </div>
+        </div> : <div className="rounded-2xl bg-latte/40 px-5 py-10 text-center text-sm text-espresso/70">No drinks match that search. Try another name or category.</div>}
       </div>
     </section>
   );
@@ -113,14 +127,15 @@ export function Band() {
 
 /* ================= Bestsellers ================= */
 const best = [
-  { name: "Butter Croissant", img: px(6202224, 500, 400) },
-  { name: "Chocolate Cake", img: px(13871292, 500, 400) },
-  { name: "Grilled Veg Sandwich", img: px(9240536, 500, 400) },
+  { name: "Butter Croissant", price: 3.75, img: px(6202224, 500, 400) },
+  { name: "Chocolate Cake", price: 6.25, img: px(13871292, 500, 400) },
+  { name: "Grilled Veg Sandwich", price: 8.5, img: px(9240536, 500, 400) },
 ];
 
 export function Bestsellers() {
   const add = (name: string) => {
-    window.dispatchEvent(new Event("cart:add"));
+    const item = best.find((product) => product.name === name);
+    window.dispatchEvent(new CustomEvent("cart:add", { detail: { name, price: item?.price ?? 0 } }));
     window.dispatchEvent(new CustomEvent("toast", { detail: `${name} added to your order` }));
   };
   return (
@@ -134,7 +149,7 @@ export function Bestsellers() {
                 <img src={b.img} alt={b.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-[900ms] group-hover:scale-[1.15] group-hover:-rotate-1" />
               </div>
               <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <span className="text-[12px] font-semibold leading-tight text-espresso">{b.name}</span>
+                <span className="text-[12px] font-semibold leading-tight text-espresso">{b.name}<small className="mt-1 block font-medium text-caramel">${b.price.toFixed(2)}</small></span>
                 <button
                   onClick={() => add(b.name)}
                   aria-label={`Add ${b.name}`}
